@@ -1,0 +1,94 @@
+---
+import { nav, site } from '../data/site';
+import LogoLockup from './LogoLockup.astro';
+---
+
+<header class="nav" data-nav>
+  <div class="wrap nav__inner">
+    <a href="#top" class="nav__brand" aria-label={`${site.name} home`}>
+      <LogoLockup title={site.name} />
+    </a>
+    <button type="button" class="nav__toggle" aria-expanded="false" aria-controls="nav-menu" data-nav-toggle>
+      <span class="sr-only">Menu</span>
+      <span class="nav__bars" aria-hidden="true"></span>
+    </button>
+    <nav id="nav-menu" class="nav__menu" aria-label="Main">
+      <ul>
+        {nav.map((item) => <li><a href={item.href}>{item.label}</a></li>)}
+      </ul>
+      <a href="#involve" class="btn btn--primary nav__cta">Get involved</a>
+    </nav>
+  </div>
+</header>
+
+<script>
+  const header = document.querySelector<HTMLElement>('[data-nav]')!;
+  const toggle = document.querySelector<HTMLButtonElement>('[data-nav-toggle]')!;
+  const onScroll = () => header.classList.toggle('is-scrolled', window.scrollY > 24);
+  onScroll();
+  window.addEventListener('scroll', onScroll, { passive: true });
+  const setOpen = (open: boolean) => {
+    header.classList.toggle('is-open', open);
+    toggle.setAttribute('aria-expanded', String(open));
+  };
+  toggle.addEventListener('click', () => setOpen(!header.classList.contains('is-open')));
+  header.querySelectorAll('.nav__menu a').forEach((a) => a.addEventListener('click', () => setOpen(false)));
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !header.classList.contains('is-open')) return;
+    setOpen(false);
+    toggle.focus();
+  });
+</script>
+
+<style>
+  .nav {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 50;
+    transition: background 0.3s, border-color 0.3s;
+    border-bottom: 1px solid transparent;
+  }
+  .nav.is-scrolled,
+  .nav.is-open {
+    background: rgba(4, 22, 27, 0.86);
+    backdrop-filter: blur(12px);
+    border-color: var(--line-dark);
+  }
+  .nav__inner { display: flex; align-items: center; justify-content: space-between; height: 72px; }
+  .nav__brand { display: flex; align-items: center; color: #fff; text-decoration: none; --logo-mark: #A57EE0; filter: drop-shadow(0 1px 8px rgba(4, 22, 27, 0.6)); }
+  .nav__menu { display: flex; align-items: center; gap: 2rem; }
+  .nav__menu ul { display: flex; gap: 1.75rem; list-style: none; margin: 0; padding: 0; }
+  .nav__menu ul a { text-decoration: none; font-size: 0.95rem; font-weight: 600; color: #fff; opacity: 0.92; text-shadow: 0 1px 8px rgba(4, 22, 27, 0.7); }
+  .nav__menu ul a:hover { opacity: 1; color: var(--kelp); }
+  .nav__cta { padding: 0.6rem 1.1rem; font-size: 0.9rem; }
+  .nav__toggle { display: none; }
+
+  @media (max-width: 880px) {
+    .nav__toggle {
+      display: grid; place-items: center;
+      width: 44px; height: 44px; border: 0; background: none; color: inherit; cursor: pointer;
+    }
+    .nav__bars, .nav__bars::before, .nav__bars::after {
+      content: ''; display: block; width: 22px; height: 2px; background: currentColor; border-radius: 2px;
+      transition: transform 0.25s, opacity 0.25s;
+    }
+    .nav__bars { position: relative; }
+    .nav__bars::before { position: absolute; top: -7px; }
+    .nav__bars::after { position: absolute; top: 7px; }
+    .is-open .nav__bars { background: transparent; }
+    .is-open .nav__bars::before { transform: translateY(7px) rotate(45deg); }
+    .is-open .nav__bars::after { transform: translateY(-7px) rotate(-45deg); }
+
+    .nav__menu {
+      position: absolute; inset: 72px 0 auto; flex-direction: column; align-items: stretch;
+      gap: 1.25rem; padding: 1.5rem 1.25rem 2rem;
+      background: rgba(4, 22, 27, 0.97); border-bottom: 1px solid var(--line-dark);
+      display: none;
+    }
+    .is-open .nav__menu { display: flex; }
+    .nav__menu ul { flex-direction: column; gap: 1rem; }
+    .nav__menu ul a { font-size: 1.15rem; }
+    .nav__cta { justify-content: center; }
+  }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>

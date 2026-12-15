@@ -1,0 +1,256 @@
+---
+// Transition out of the urchin barren at the top of the goals section.
+// The barren's front rock and urchins carry on from the section above, thin out quickly
+// and fade into open water, where a small patch of young kelp is regrowing with a few fish.
+// Same flat 2D style and palette as BarrenScene and KelpScene.
+
+const W = 1600;
+const H = 600;
+
+function rng(seed: number) {
+  return () => {
+    seed |= 0;
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const r = rng(77);
+const between = (a: number, b: number) => a + r() * (b - a);
+const f = (n: number) => n.toFixed(1);
+const hex = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+function mix(a: string, b: string, t: number) {
+  const [x, y] = [hex(a), hex(b)];
+  t = Math.min(1, Math.max(0, t));
+  return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join('');
+}
+
+// Urchins: dense at the seam, thinning out rapidly and fading with depth.
+const FADE = 250;
+const urchins = Array.from({ length: 240 }, () => {
+  const y = -14 + FADE * Math.pow(r(), 1.5);
+  const t = Math.max(0, y) / FADE;
+  return {
+    x: between(-20, W + 20),
+    y,
+    rad: between(4.5, 8.5) * (1 - t * 0.35),
+    rot: between(0, 360),
+    o: Math.pow(1 - t, 1.4),
+    fill: ((v) => (v < 0.25 ? '#100f14' : v < 0.38 ? '#372e18' : v < 0.62 ? '#3b2b4e' : '#312342'))(r()),
+  };
+}).sort((a, b) => a.y - b.y);
+
+// Small rocky mound on the right where the kelp is coming back
+const moundX = [980, 1580];
+const mound = `M${moundX[0]} 590 C 1060 540, 1150 482, 1270 478 S 1470 500, ${moundX[1]} 590 Z`;
+// exact top edge of the mound, sampled from its two curves, so every plant sits on the rock
+const moundCurve = (() => {
+  const segs = [
+    [[980, 590], [1060, 540], [1150, 482], [1270, 478]],
+    [[1270, 478], [1390, 474], [1470, 500], [1580, 590]],
+  ];
+  const pts: [number, number][] = [];
+  for (const [a, b, c, d] of segs)
+    for (let i = 0; i <= 60; i++) {
+      const t = i / 60, u = 1 - t;
+      pts.push([u ** 3 * a[0] + 3 * u * u * t * b[0] + 3 * u * t * t * c[0] + t ** 3 * d[0], u ** 3 * a[1] + 3 * u * u * t * b[1] + 3 * u * t * t * c[1] + t ** 3 * d[1]]);
+    }
+  return pts;
+})();
+const moundTop = (x: number) => {
+  for (let i = 1; i < moundCurve.length; i++) {
+    const [x0, y0] = moundCurve[i - 1], [x1, y1] = moundCurve[i];
+    if (x >= x0 && x <= x1) return y0 + ((x - x0) / (x1 - x0 || 1)) * (y1 - y0);
+  }
+  return 590;
+};
+
+// Regrowth patch: a young mix of Great Southern Reef seaweeds on the mound
+// (crayweed, golden kelp, red Callophyllis, Neptune's necklace, sea lettuce, Cystophora).
+// Own seed so the urchins and fish above stay exactly where they were.
+let ps = 5150;
+const pr = () => { ps = (ps * 16807) % 2147483647; return ps / 2147483647; };
+const pb = (a: number, b: number) => a + pr() * (b - a);
+const rd = (d: number) => (d * Math.PI) / 180;
+const go = (x: number, y: number, deg: number, len: number) => [x + Math.sin(rd(deg)) * len, y - Math.cos(rd(deg)) * len];
+type Part = { d: string; fill?: string; stroke?: string; w?: number };
+const lens = (x: number, y: number, ang: number, L: number, wd: number) => {
+  const [ex, ey] = go(x, y, ang, L);
+  const [mx, my] = go(x, y, ang, L * 0.45);
+  const [nx, ny] = [Math.cos(rd(ang)) * wd, Math.sin(rd(ang)) * wd];
+  return `M${f(x)} ${f(y)} Q${f(mx + nx)} ${f(my + ny)} ${f(ex)} ${f(ey)} Q${f(mx - nx)} ${f(my - ny)} ${f(x)} ${f(y)} Z`;
+};
+function cray(x: number, base: number, h: number): Part[] {
+  const lean = pb(-18, 18), n = 14;
+  const pts = Array.from({ length: n + 1 }, (_, i) => { const t = i / n; return [x + Math.sin(t * Math.PI) * lean, base - t * h]; });
+  const out: Part[] = [{ d: 'M' + pts.map(([a, b]) => `${f(a)} ${f(b)}`).join(' L'), stroke: '#6b5220', w: 2.6 }];
+  pts.slice(2).forEach(([px, py], i) => {
+    const side = i % 2 ? 1 : -1, L = pb(18, 28) * (1 - (i / n) * 0.35);
+    out.push({ d: lens(px, py, side * pb(25, 55), L, 3.2), fill: i % 3 ? '#a8862e' : '#bf9a3a' });
+    if (pr() < 0.45) { const s2 = pb(3.5, 5); const a = -side * pb(25, 50); const [qx, qy] = go(px, py, a, 2); out.push({ d: lens(qx, qy, a, s2 * 2, s2 * 0.62), fill: '#d4ae4a' }); }
+  });
+  return out;
+}
+function eck(x: number, base: number, h: number): Part[] {
+  const top = base - h;
+  const out: Part[] = [{ d: `M${f(x - 2.5)} ${f(base)} Q${f(x - 5)} ${f((base + top) / 2)} ${f(x)} ${f(top)} Q${f(x - 1)} ${f((base + top) / 2)} ${f(x + 3)} ${f(base)} Z`, fill: '#6a5020' }];
+  for (let i = 0; i < 9; i++) {
+    const t = i / 8, by = top + 4 + t * h * 0.5, side = i % 2 ? 1 : -1, ang = side * pb(35, 75), L = pb(32, 50) * (1 - t * 0.3);
+    const [ex, ey] = go(x, by, ang, L); const [nx, ny] = [Math.cos(rd(ang)) * 5, Math.sin(rd(ang)) * 5];
+    let edge = '';
+    for (let j = 1; j <= 5; j++) { const [qx, qy] = go(x, by, ang, (L * j) / 6); const o = j % 2 ? 1.4 : 0.8; edge += ` L${f(qx + nx * o)} ${f(qy + ny * o)}`; }
+    out.push({ d: `M${f(x)} ${f(by)}${edge} L${f(ex)} ${f(ey)} Q${f((x + ex) / 2 - nx * 0.6)} ${f((by + ey) / 2 - ny * 0.6)} ${f(x)} ${f(by + 3)} Z`, fill: i % 3 ? '#9a7a2c' : '#86691f' });
+  }
+  return out;
+}
+function frond(x: number, y: number, deg: number, len: number, depth: number, w: number, out: Part[], col: string, lobe: string | null, spread: number) {
+  const [x2, y2] = go(x, y, deg, len); const [cx, cy] = go(x, y, deg + pb(-10, 10), len * 0.5);
+  out.push({ d: `M${f(x)} ${f(y)} Q${f(cx)} ${f(cy)} ${f(x2)} ${f(y2)}`, stroke: col, w });
+  if (lobe) {
+    const n = Math.max(2, Math.round(len / 5));
+    for (let k = 1; k <= n; k++) { const [px, py] = go(x, y, deg, (len * k) / (n + 1)); const sd = k % 2 ? 1 : -1; const [lx, ly] = go(px, py, deg + sd * pb(35, 70), w * 0.5 + pb(2, 5)); out.push({ d: `M${f(px)} ${f(py)} L${f(lx)} ${f(ly)}`, stroke: k % 3 ? col : lobe, w: Math.max(1.4, w * 0.45) }); }
+  }
+  if (depth <= 0) return;
+  const sp = spread * pb(0.7, 1.2);
+  frond(x2, y2, deg - sp, len * pb(0.72, 0.86), depth - 1, w * 0.78, out, col, lobe, spread);
+  frond(x2, y2, deg + sp, len * pb(0.72, 0.86), depth - 1, w * 0.78, out, col, lobe, spread);
+}
+function beads(x: number, base: number): Part[] {
+  const out: Part[] = [];
+  const chain = (sx: number, sy: number, deg: number, n: number, depth: number) => {
+    let [cx, cy] = [sx, sy]; let d = deg;
+    for (let i = 0; i < n; i++) {
+      const sz = pb(4, 5.5); const [nx, ny] = go(cx, cy, d, sz * 1.9);
+      out.push({ d: lens(cx, cy, d, sz * 1.9, sz * 0.75), fill: i % 2 ? '#a39d45' : '#8f8a3c' });
+      [cx, cy] = [nx, ny]; d += pb(-14, 14);
+      if (depth > 0 && i === Math.floor(n / 2)) chain(cx, cy, d + pb(25, 45) * (pr() > 0.5 ? 1 : -1), Math.max(2, n - i - 1), depth - 1);
+    }
+  };
+  chain(x, base, pb(-15, 15), 9, 2); chain(x + 5, base, pb(15, 35), 6, 1);
+  return out;
+}
+function young(x: number, base: number, h: number): Part[] {
+  const bend = pb(-25, 25), segs = 10;
+  const pts = Array.from({ length: segs + 1 }, (_, k) => { const t = k / segs; return { x: x + Math.sin(t * Math.PI * 0.9) * bend * t, y: base - t * h }; });
+  const out: Part[] = [{ d: 'M' + pts.map((p) => `${f(p.x)} ${f(p.y)}`).join(' L'), stroke: '#2f6a3e', w: 3.2 }];
+  pts.slice(1).forEach((p, k) => {
+    const t = (k + 1) / segs, side = k % 2 ? 1 : -1;
+    const ang = side > 0 ? pb(-70, -30) : pb(-150, -110);
+    const L = pb(26, 46) * (1 - t * 0.35), Wd = pb(6, 10);
+    const ca = Math.cos(rd(ang)), sa = Math.sin(rd(ang));
+    const tr = (u: number, v: number) => `${f(p.x + u * ca - v * sa)} ${f(p.y + u * sa + v * ca)}`;
+    out.push({ d: `M${tr(0, 0)} C ${tr(L * 0.25, -Wd)}, ${tr(L * 0.7, -Wd * 0.9)}, ${tr(L, 0)} C ${tr(L * 0.7, Wd * 0.55)}, ${tr(L * 0.3, Wd * 0.6)}, ${tr(0, 0)}Z`, fill: mix('#2f7a5a', '#7cc47a', t + pb(-0.15, 0.1)) });
+  });
+  return out;
+}
+function ulva(x: number, base: number): Part[] {
+  return Array.from({ length: 4 }, (_, i) => {
+    const h = pb(35, 60), ang = pb(-35, 35), [tx, ty] = go(x, base, ang, h), w = pb(6, 9);
+    let left = '', right = '';
+    for (let k = 1; k <= 4; k++) { const [px, py] = go(x, base, ang, (h * k) / 5); const wob = Math.sin(k * 2.1) * 3; left += ` Q${f(px - w - wob)} ${f(py + 3)} ${f(px - w * 0.6)} ${f(py)}`; right = ` Q${f(px + w + wob)} ${f(py + 3)} ${f(px + w * 0.6)} ${f(py)}` + right; }
+    return { d: `M${f(x - 2)} ${f(base)}${left} Q${f(tx)} ${f(ty - 6)} ${f(tx + 2)} ${f(ty)}${right} L${f(x + 2)} ${f(base)} Z`, fill: i % 2 ? '#4f8a48' : '#5e9a52' };
+  });
+}
+const plan: [string, number, number][] = [
+  ['cyst', 1075, 0.8], ['young', 1110, 150], ['eck', 1140, 150], ['red', 1172, 1], ['cray', 1205, 230], ['young', 1232, 210],
+  ['ulva', 1250, 0], ['eck', 1280, 190], ['beads', 1312, 0], ['young', 1338, 240], ['cray', 1362, 200], ['red', 1398, 0.85],
+  ['young', 1425, 170], ['eck', 1448, 130], ['ulva', 1470, 0], ['cyst', 1495, 0.65],
+];
+const kelp = plan.map(([kind, x, size]) => {
+  const base = moundTop(x) + 5;
+  let parts: Part[] = [];
+  if (kind === 'cray') parts = cray(x, base, size);
+  if (kind === 'eck') parts = eck(x, base, size);
+  if (kind === 'red') frond(x, base, pb(-6, 6), 26 * size, 4, 6 * size, parts, '#8e2747', '#a3335a', 28);
+  if (kind === 'cyst') frond(x, base, pb(-6, 6), 34 * size, 4, 4 * size, parts, '#151a1b', null, 22);
+  if (kind === 'beads') parts = beads(x, base);
+  if (kind === 'ulva') parts = ulva(x, base);
+  if (kind === 'young') parts = young(x, base, size);
+  return { parts, dur: pb(5, 8), delay: -pb(0, 6) };
+});
+
+// A few fish returning to the patch
+const schools = [
+  { cx: 1180, cy: 370, n: 9, spread: [90, 35], dir: -1, dur: 26 },
+  { cx: 1420, cy: 310, n: 6, spread: [70, 30], dir: 1, dur: 32 },
+  { cx: 960, cy: 440, n: 4, spread: [50, 20], dir: 1, dur: 22 },
+].map((s) => ({
+  ...s,
+  fish: Array.from({ length: s.n }, () => ({
+    x: s.cx + between(-s.spread[0], s.spread[0]),
+    y: s.cy + between(-s.spread[1], s.spread[1]),
+    k: between(0.6, 1),
+    o: between(0.45, 0.85),
+    tilt: between(-8, 8),
+  })),
+}));
+
+const specks = Array.from({ length: 18 }, () => ({
+  x: between(700, W), y: between(220, 560), rad: between(1, 2.2), o: between(0.15, 0.4),
+}));
+---
+
+<svg class="recovery" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMaxYMin slice" aria-hidden="true">
+  <defs>
+    <linearGradient id="r-rock" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0c2322" />
+      <stop offset="0.3" stop-color="#0a2529" />
+      <stop offset="0.55" stop-color="#072a33" />
+    </linearGradient>
+    <linearGradient id="r-mound" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1b4640" />
+      <stop offset="1" stop-color="#072a33" />
+    </linearGradient>
+    <radialGradient id="r-glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#7cc47a" stop-opacity="0.12" />
+      <stop offset="1" stop-color="#7cc47a" stop-opacity="0" />
+    </radialGradient>
+    <g id="r-urchin" stroke-width="0.234"><line x1="0.810" y1="0.000" x2="1.800" y2="0.000" /><line x1="0.761" y1="0.277" x2="1.691" y2="0.616" /><line x1="0.620" y1="0.521" x2="1.379" y2="1.157" /><line x1="0.405" y1="0.701" x2="0.900" y2="1.559" /><line x1="0.141" y1="0.798" x2="0.313" y2="1.773" /><line x1="-0.141" y1="0.798" x2="-0.313" y2="1.773" /><line x1="-0.405" y1="0.701" x2="-0.900" y2="1.559" /><line x1="-0.620" y1="0.521" x2="-1.379" y2="1.157" /><line x1="-0.761" y1="0.277" x2="-1.691" y2="0.616" /><line x1="-0.810" y1="-0.000" x2="-1.800" y2="-0.000" /><line x1="-0.761" y1="-0.277" x2="-1.691" y2="-0.616" /><line x1="-0.620" y1="-0.521" x2="-1.379" y2="-1.157" /><line x1="-0.405" y1="-0.701" x2="-0.900" y2="-1.559" /><line x1="-0.141" y1="-0.798" x2="-0.313" y2="-1.773" /><line x1="0.141" y1="-0.798" x2="0.313" y2="-1.773" /><line x1="0.405" y1="-0.701" x2="0.900" y2="-1.559" /><line x1="0.621" y1="-0.521" x2="1.379" y2="-1.157" /><line x1="0.761" y1="-0.277" x2="1.691" y2="-0.616" /><circle r="1" stroke="none" /></g>
+    <g id="r-fish">
+      <ellipse cx="0" cy="0" rx="11" ry="3.2" fill="#b9d2d4" />
+      <path d="M-10 0 L-17 -4 L-16 0 L-17 4 Z" fill="#9cbcc0" />
+      <ellipse cx="2" cy="-1" rx="7" ry="1" fill="#e6f4f4" opacity="0.6" />
+    </g>
+    <filter id="r-fine" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="0.8" /></filter>
+  </defs>
+
+  <rect y="-2" width={W} height={H + 2} fill="url(#r-rock)" />
+
+  {urchins.map((u) => (
+    <use href="#r-urchin" fill={u.fill} stroke={u.fill} opacity={u.o.toFixed(2)}
+      transform={`translate(${f(u.x)} ${f(u.y)}) scale(${u.rad.toFixed(2)}) rotate(${u.rot.toFixed(0)})`} />
+  ))}
+
+  <ellipse cx="1270" cy="410" rx="330" ry="200" fill="url(#r-glow)" />
+  {specks.map((s) => <circle cx={f(s.x)} cy={f(s.y)} r={f(s.rad)} fill="#f2fffb" opacity={s.o.toFixed(2)} filter="url(#r-fine)" />)}
+
+  {schools.map((sc) => (
+    <g class="r-school" style={`--dur:${sc.dur}s;--dir:${sc.dir}`}>
+      {sc.fish.map((fi) => (
+        <use href="#r-fish" opacity={fi.o.toFixed(2)} transform={`translate(${f(fi.x)} ${f(fi.y)}) scale(${(sc.dir * fi.k).toFixed(2)} ${fi.k.toFixed(2)}) rotate(${f(fi.tilt)})`} />
+      ))}
+    </g>
+  ))}
+
+  {kelp.map((k) => (
+    <g class="r-kelp" style={`--dur:${k.dur.toFixed(1)}s;--delay:${k.delay.toFixed(1)}s`} stroke-linecap="round" stroke-linejoin="round">
+      {k.parts.map((q) => <path d={q.d} fill={q.fill ?? 'none'} stroke={q.stroke} stroke-width={q.w ? q.w.toFixed(1) : undefined} />)}
+    </g>
+  ))}
+
+  <path d={mound} fill="url(#r-mound)" />
+</svg>
+
+<style>
+  .recovery { position: absolute; top: 0; left: 0; width: 100%; height: clamp(340px, 40vw, 600px); overflow: visible; pointer-events: none; }
+  .r-kelp {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: r-sway var(--dur) ease-in-out var(--delay) infinite alternate;
+  }
+  .r-school { animation: r-swim var(--dur) linear infinite alternate; }
+  @keyframes r-sway { from { transform: rotate(-2deg); } to { transform: rotate(2deg); } }
+  @keyframes r-swim { from { transform: translateX(calc(var(--dir) * -30px)); } to { transform: translateX(calc(var(--dir) * 30px)); } }
+  @media (prefers-reduced-motion: reduce) { .r-kelp, .r-school { animation: none; } }
+</style>

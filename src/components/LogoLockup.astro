@@ -1,0 +1,26 @@
+---
+// Horizontal nav lockup: the logo's urchin mark followed by the AOR LAB wordmark.
+// Urchin geometry is taken from Kate's logo (aor-lab-logo-dark.svg).
+interface Props { size?: number; title?: string }
+const { size = 34, title = 'AOR LAB' } = Astro.props;
+---
+
+<span class="lockup" aria-label={title} role="img">
+  <svg class="lockup__mark" viewBox="152 87 104 104" width={size} height={size} aria-hidden="true">
+    <line x1="204.1" y1="117.8" x2="204.1" y2="92.1" stroke="currentColor" stroke-width="6.1"/><line x1="211.3" y1="119.1" x2="220.1" y2="95.0" stroke="currentColor" stroke-width="6.1"/><line x1="217.6" y1="122.7" x2="234.1" y2="103.1" stroke="currentColor" stroke-width="6.1"/><line x1="222.3" y1="128.3" x2="244.5" y2="115.5" stroke="currentColor" stroke-width="6.1"/><line x1="224.8" y1="135.2" x2="250.1" y2="130.7" stroke="currentColor" stroke-width="6.1"/><line x1="224.8" y1="142.4" x2="250.1" y2="146.9" stroke="currentColor" stroke-width="6.1"/><line x1="222.3" y1="149.3" x2="244.5" y2="162.1" stroke="currentColor" stroke-width="6.1"/><line x1="217.6" y1="154.9" x2="234.1" y2="174.5" stroke="currentColor" stroke-width="6.1"/><line x1="211.3" y1="158.5" x2="220.1" y2="182.6" stroke="currentColor" stroke-width="6.1"/><line x1="204.1" y1="159.8" x2="204.1" y2="185.5" stroke="currentColor" stroke-width="6.1"/><line x1="197.0" y1="158.5" x2="188.2" y2="182.6" stroke="currentColor" stroke-width="6.1"/><line x1="190.6" y1="154.9" x2="174.2" y2="174.5" stroke="currentColor" stroke-width="6.1"/><line x1="186.0" y1="149.3" x2="163.7" y2="162.1" stroke="currentColor" stroke-width="6.1"/><line x1="183.5" y1="142.4" x2="158.2" y2="146.9" stroke="currentColor" stroke-width="6.1"/><line x1="183.5" y1="135.2" x2="158.2" y2="130.7" stroke="currentColor" stroke-width="6.1"/><line x1="186.0" y1="128.3" x2="163.7" y2="115.5" stroke="currentColor" stroke-width="6.1"/><line x1="190.6" y1="122.7" x2="174.2" y2="103.1" stroke="currentColor" stroke-width="6.1"/><line x1="197.0" y1="119.1" x2="188.2" y2="95.0" stroke="currentColor" stroke-width="6.1"/><circle cx="204.1" cy="138.8" r="26.1" fill="currentColor"/>
+  </svg>
+  <span class="lockup__word" aria-hidden="true">AOR LAB</span>
+</span>
+
+<style>
+  .lockup { display: inline-flex; align-items: center; gap: 0.6rem; }
+  .lockup__mark { color: var(--logo-mark, #A57EE0); flex: none; }
+  .lockup__word {
+    font-family: var(--font-body);
+    font-weight: 700;
+    font-size: 1.15rem;
+    letter-spacing: 0.14em;
+    color: currentColor;
+    line-height: 1;
+  }
+</style>

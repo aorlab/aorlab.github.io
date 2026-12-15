@@ -1,0 +1,315 @@
+---
+// Painterly giant-kelp forest, generated at build time as SVG.
+// Seeded random numbers keep the scene identical between builds.
+
+// Bubble style: 'outline' (rings), 'soft' (filled, slightly fuzzy),
+// 'glow' (fuzzy glowing orbs), 'bokeh' (large out-of-focus discs with small specks)
+export type BubbleStyle = 'outline' | 'soft' | 'glow' | 'bokeh';
+// flora: 'kelp' (giant kelp columns only) or 'mixed' (a Great Southern Reef mix in the middle distance)
+// height: viewBox height, so the scene can stretch down behind more than one section without scaling up
+// idPrefix: makes the SVG ids unique when the scene is used more than once on a page
+interface Props { bubbles?: BubbleStyle; flora?: 'kelp' | 'mixed'; height?: number; idPrefix?: string }
+const { bubbles: bubbleStyle = 'outline', flora = 'kelp', height = 1000, idPrefix = 'kelp' } = Astro.props;
+const uid = `${idPrefix}-${bubbleStyle}`;
+import dragonSvg from '../../public/art/weedy-seadragon.svg?raw';
+// inner shapes of the seadragon artwork, reused small inside the mixed flora
+const dragonInner = dragonSvg.replace(/^[\s\S]*?<title>[^<]*<\/title>/, '').replace(/<\/svg>\s*$/, '');
+
+const W = 1600;
+const H = height;
+
+import { rng, mix, leaf, layers, buildKelp } from '../lib/kelp';
+const r = rng(7);
+const between = (a: number, b: number) => a + r() * (b - a);
+const pick = <T,>(arr: T[]) => arr[Math.floor(r() * arr.length)];
+const scene = buildKelp(H, flora, r);
+
+
+// ---- Mixed middle-distance flora (flora === 'mixed') ----
+// Own seed so the kelp, fish and bubbles above stay exactly as they were.
+let ms = 3131;
+const mr = () => { ms = (ms * 16807) % 2147483647; return ms / 2147483647; };
+const mb = (a: number, b: number) => a + mr() * (b - a);
+const fx = (n: number) => n.toFixed(1);
+const rd = (d: number) => (d * Math.PI) / 180;
+const go = (x: number, y: number, deg: number, len: number) => [x + Math.sin(rd(deg)) * len, y - Math.cos(rd(deg)) * len];
+const HAZE = '#14606a';
+const hz = (c: string, t = 0.38) => mix(c, HAZE, t);
+const floor = H + 10;
+
+type Plant = { kind: string; paths: { d: string; fill?: string; stroke?: string; w?: number }[]; dur: number; delay: number };
+const plants: Plant[] = [];
+const lens = (x: number, y: number, ang: number, L: number, wd: number) => {
+  const [ex, ey] = go(x, y, ang, L);
+  const [mx, my] = go(x, y, ang, L * 0.45);
+  const [nx, ny] = [Math.cos(rd(ang)) * wd, Math.sin(rd(ang)) * wd];
+  return `M${fx(x)} ${fx(y)} Q${fx(mx + nx)} ${fx(my + ny)} ${fx(ex)} ${fx(ey)} Q${fx(mx - nx)} ${fx(my - ny)} ${fx(x)} ${fx(y)} Z`;
+};
+
+// Crayweed: tall golden axes with narrow blades and float nodes
+function crayTall(x: number, h: number, k: number) {
+  const lean = mb(-50, 50);
+  const n = 26;
+  const pts = Array.from({ length: n + 1 }, (_, i) => { const t = i / n; return [x + Math.sin(t * Math.PI * 1.1) * lean, floor - t * h]; });
+  const paths: Plant['paths'] = [{ d: 'M' + pts.map(([a, b]) => `${fx(a)} ${fx(b)}`).join(' L'), stroke: hz('#5e4618'), w: 4 * k }];
+  pts.slice(2).forEach(([px, py], i) => {
+    const side = i % 2 ? 1 : -1;
+    const L = mb(50, 80) * k * (1 - (i / n) * 0.35);
+    paths.push({ d: lens(px, py, side * mb(25, 55), L, 6 * k), fill: hz(i % 3 ? '#8a6a24' : '#9a7a2c') });
+    if (mr() < 0.55) paths.push({ d: lens(px, py, -side * mb(20, 45), L * 0.7, 5 * k), fill: hz('#8a6a24') });
+    if (mr() < 0.5) { const s2 = mb(7, 10) * k; const a = -side * mb(25, 50); const [qx, qy] = go(px, py, a, s2); paths.push({ d: lens(qx - Math.sin(rd(a)) * s2, qy + Math.cos(rd(a)) * s2, a, s2 * 2, s2 * 0.62), fill: hz('#bf9a3a') }); }
+  });
+  return paths;
+}
+
+// Golden kelp (Ecklonia): stipe with a crown of serrated blades
+function eck(x: number, h: number, k: number) {
+  const top = floor - h;
+  const paths: Plant['paths'] = [{ d: `M${fx(x - 4 * k)} ${floor} Q${fx(x - 8 * k)} ${fx((floor + top) / 2)} ${fx(x)} ${fx(top)} Q${fx(x - 1)} ${fx((floor + top) / 2)} ${fx(x + 5 * k)} ${floor} Z`, fill: hz('#5a4418') }];
+  for (let i = 0; i < 11; i++) {
+    const t = i / 10;
+    const by = top + 8 + t * h * 0.45;
+    const side = i % 2 ? 1 : -1;
+    const ang = side * mb(35, 75);
+    const L = mb(70, 110) * k * (1 - t * 0.3);
+    const [ex, ey] = go(x, by, ang, L);
+    const [nx, ny] = [Math.cos(rd(ang)) * 10 * k, Math.sin(rd(ang)) * 10 * k];
+    let edge = '';
+    for (let j = 1; j <= 6; j++) { const [qx, qy] = go(x, by, ang, (L * j) / 7); const o = j % 2 ? 1.4 : 0.8; edge += ` L${fx(qx + nx * o)} ${fx(qy + ny * o)}`; }
+    paths.push({ d: `M${fx(x)} ${fx(by)}${edge} L${fx(ex)} ${fx(ey)} Q${fx((x + ex) / 2 - nx * 0.6)} ${fx((by + ey) / 2 - ny * 0.6)} ${fx(x)} ${fx(by + 5)} Z`, fill: hz(i % 3 ? '#8a6a24' : '#76591d') });
+  }
+  return paths;
+}
+
+// Branching stems (Cystophora in near-black, Callophyllis in crimson with jagged lobes)
+function branch(x: number, y: number, deg: number, len: number, depth: number, w: number, spread: number, col: string, lobes: string | null, out: Plant['paths']) {
+  const [x2, y2] = go(x, y, deg, len);
+  const [cx, cy] = go(x, y, deg + mb(-10, 10), len * 0.5);
+  out.push({ d: `M${fx(x)} ${fx(y)} Q${fx(cx)} ${fx(cy)} ${fx(x2)} ${fx(y2)}`, stroke: col, w });
+  if (lobes) {
+    const n = Math.max(2, Math.round(len / 7));
+    for (let j = 1; j <= n; j++) {
+      const [px, py] = go(x, y, deg, (len * j) / (n + 1));
+      const side = j % 2 ? 1 : -1;
+      const [lx, ly] = go(px, py, deg + side * mb(35, 70), w * 0.5 + mb(4, 9));
+      out.push({ d: `M${fx(px)} ${fx(py)} L${fx(lx)} ${fx(ly)}`, stroke: j % 3 ? col : lobes, w: Math.max(2.2, w * 0.45) });
+    }
+  }
+  if (depth <= 0) return;
+  const sp = spread * mb(0.7, 1.2);
+  branch(x2, y2, deg - sp, len * mb(0.7, 0.85), depth - 1, w * 0.76, spread, col, lobes, out);
+  branch(x2, y2, deg + sp, len * mb(0.7, 0.85), depth - 1, w * 0.76, spread, col, lobes, out);
+}
+
+// Neptune's necklace chains
+function beadsAt(x: number, k: number) {
+  const out: Plant['paths'] = [];
+  const chain = (sx: number, sy: number, deg: number, n: number, depth: number) => {
+    let [cx, cy] = [sx, sy]; let d = deg;
+    for (let i = 0; i < n; i++) {
+      const sz = mb(8, 11) * k;
+      const [nx, ny] = go(cx, cy, d, sz * 1.9);
+      out.push({ d: lens(cx, cy, d, sz * 1.9, sz * 0.75), fill: hz(i % 2 ? '#8f8a3c' : '#7d7934') });
+      [cx, cy] = [nx, ny]; d += mb(-14, 14);
+      if (depth > 0 && i === Math.floor(n / 2)) chain(cx, cy, d + mb(25, 45) * (mr() > 0.5 ? 1 : -1), Math.max(2, n - i - 1), depth - 1);
+    }
+  };
+  chain(x, floor, mb(-15, 15), 10, 2);
+  chain(x + 10, floor, mb(15, 35), 7, 1);
+  return out;
+}
+
+if (flora === 'mixed') {
+  // CLEAR can keep a corner free of background plants (off for now)
+  const CLEAR = -Infinity;
+  const add = (kind: string, paths: Plant['paths'], x = 9999) => { if (x >= CLEAR) plants.push({ kind, paths, dur: mb(9, 14), delay: -mb(0, 10) }); };
+  // back: tall crayweed and Cystophora
+  for (const [x, h] of [[150, 760], [640, 640], [1180, 720], [1470, 600]]) add('cray', crayTall(x, h, 1), x);
+  for (const [x, h] of [[380, 330], [1330, 300]]) { const o: Plant['paths'] = []; branch(x, floor, mb(-6, 6), h * 0.32, 5, 8, 22, hz('#14191a', 0.3), null, o); add('cysto', o, x); }
+  // mid: golden kelp stands
+  for (const [x, h, k] of [[480, 360, 1.15], [960, 300, 1], [1060, 380, 1.2], [1560, 330, 1.05], [40, 320, 1]]) add('eck', eck(x, h, k), x);
+  // front of the mid band: red Callophyllis fans and Neptune's necklace
+  for (const [x, lean, k] of [[300, -6, 1.3], [880, 5, 1.1], [1250, -3, 1.4]]) { const o: Plant['paths'] = []; branch(x, floor, lean, 52 * k, 4, 10 * k, 26, hz('#8e2747', 0.32), hz('#a3335a', 0.32), o); add('red', o, x); }
+  for (const x of [720, 1400]) add('beads', beadsAt(x, 1.1), x);
+}
+
+// Schools of small silver fish
+const schools = [
+  { cx: 560, cy: 300, n: 18, spread: [220, 90], dir: 1, dur: 60 },
+  { cx: 1050, cy: 560, n: 22, spread: [260, 120], dir: -1, dur: 75 },
+  { cx: 300, cy: 720, n: 10, spread: [160, 60], dir: 1, dur: 55 },
+  // a taller scene (Urchinator down to Get involved) gets more schools further down
+  ...Array.from({ length: Math.max(0, Math.floor((H - 1300) / 330)) }, (_, k) => ({
+    cx: [1150, 480, 1300, 760, 260, 1050, 560][k % 7],
+    cy: 1100 + k * 330,
+    n: [24, 14, 20, 12, 9, 18, 10][k % 7],
+    spread: [[240, 110], [200, 80], [180, 90], [160, 50], [120, 50], [220, 90], [140, 60]][k % 7] as [number, number],
+    dir: k % 2 ? 1 : -1,
+    dur: 55 + (k * 7) % 20,
+  })),
+].map((s) => ({
+  ...s,
+  fish: Array.from({ length: s.n }, () => ({
+    x: s.cx + between(-s.spread[0], s.spread[0]),
+    y: s.cy + between(-s.spread[1], s.spread[1]),
+    k: between(0.6, 1.2),
+    o: between(0.55, 0.95),
+    tilt: between(-12, 12),
+  })),
+}));
+
+// Rising bubbles and soft out-of-focus light
+const bubbles = Array.from({ length: 14 }, () => ({
+  x: between(200, 1400),
+  y: between(250, H),
+  rad: between(2, 7),
+  dur: between(14, 26),
+  delay: -between(0, 26),
+}));
+const bokeh = Array.from({ length: 14 }, () => ({
+  x: between(300, 1300),
+  y: between(60, 600),
+  rad: between(10, 34),
+  o: between(0.08, 0.22),
+}));
+
+---
+
+<svg class="kelp" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+  <defs>
+    <linearGradient id={`${idPrefix}-water`} x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a9a98" />
+      <stop offset="0.45" stop-color="#11636b" />
+      <stop offset="1" stop-color="#05242b" />
+    </linearGradient>
+    <linearGradient id={`${idPrefix}-ray`} x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e9fff6" stop-opacity="0.35" />
+      <stop offset="1" stop-color="#e9fff6" stop-opacity="0" />
+    </linearGradient>
+    <filter id={`${idPrefix}-blur3`}><feGaussianBlur stdDeviation="3" /></filter>
+    <filter id={`${idPrefix}-blur1`}><feGaussianBlur stdDeviation="1" /></filter>
+    <filter id={`bb-soft-${uid}`} x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.2" /></filter>
+    <filter id={`bb-bokeh-${uid}`} x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6" /></filter>
+    <filter id={`bb-fine-${uid}`} x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="0.8" /></filter>
+    <radialGradient id={`bb-disc-${uid}`}>
+      <stop offset="0" stop-color="#dff7ef" stop-opacity="1" />
+      <stop offset="0.55" stop-color="#dff7ef" stop-opacity="0.55" />
+      <stop offset="1" stop-color="#dff7ef" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id={`bb-speck-${uid}`}>
+      <stop offset="0" stop-color="#f2fffb" stop-opacity="1" />
+      <stop offset="0.6" stop-color="#f2fffb" stop-opacity="0.7" />
+      <stop offset="1" stop-color="#f2fffb" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id={`bb-glow-${uid}`}>
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.85" />
+      <stop offset="0.35" stop-color="#e8fbff" stop-opacity="0.45" />
+      <stop offset="1" stop-color="#e8fbff" stop-opacity="0" />
+    </radialGradient>
+    <filter id={`${idPrefix}-dragon-dark`} x="-10%" y="-10%" width="120%" height="120%"><feColorMatrix type="matrix" values="0.28 0 0 0 0.02  0 0.28 0 0 0.09  0 0 0.28 0 0.1  0 0 0 1 0" /><feGaussianBlur stdDeviation="2" /></filter>
+    <filter id={`${idPrefix}-soft`}><feGaussianBlur stdDeviation="14" /></filter>
+    <g id={`${idPrefix}-fish`}>
+      <ellipse cx="0" cy="0" rx="11" ry="3.2" fill="#d9eef0" />
+      <path d="M-10 0 L-17 -4 L-16 0 L-17 4 Z" fill="#b9d7dc" />
+      <ellipse cx="2" cy="-1" rx="7" ry="1" fill="#ffffff" opacity="0.7" />
+    </g>
+  </defs>
+
+  <rect width={W} height={H} fill={`url(#${idPrefix}-water)`} />
+
+  <g class="rays" filter={`url(#${idPrefix}-soft)`}>
+    <polygon points={`380,-20 520,-20 760,${H} 520,${H}`} fill={`url(#${idPrefix}-ray)`} />
+    <polygon points={`700,-20 780,-20 980,${H} 840,${H}`} fill={`url(#${idPrefix}-ray)`} />
+    <polygon points={`980,-20 1100,-20 1300,${H} 1120,${H}`} fill={`url(#${idPrefix}-ray)`} />
+    <polygon points={`200,-20 260,-20 420,${H} 330,${H}`} fill={`url(#${idPrefix}-ray)`} />
+  </g>
+
+  {bokeh.map((b) => <circle cx={b.x.toFixed(0)} cy={b.y.toFixed(0)} r={b.rad.toFixed(1)} fill="#f4fff0" opacity={b.o.toFixed(2)} filter={`url(#${idPrefix}-blur3)`} />)}
+
+  {scene.map((layer) => (
+    <g opacity={layer.opacity} filter={layer.blur ? `url(#${idPrefix}-blur${layer.blur})` : undefined}>
+      {layer.stalks.map((s) => (
+        <g class={`kelp-l${layer.id}-s${s.si}${layer.blur ? '' : ' stalk'}`} style={layer.blur ? undefined : `--dur:${s.dur.toFixed(1)}s;--delay:${s.delay.toFixed(1)}s`}>
+          <path d={s.stem} fill="none" stroke={layer.stem} stroke-width={s.sw} stroke-linecap="round" />
+          {s.leaves.map((l) => (
+            <path
+              d={l.d}
+              fill={l.fill}
+              opacity={l.hl ? 0.7 : 1}
+              transform={`translate(${l.x.toFixed(1)} ${l.y.toFixed(1)}) rotate(${l.a.toFixed(1)})`}
+            />
+          ))}
+        </g>
+      ))}
+    </g>
+  ))}
+
+  {plants.length > 0 && (
+    <g class="flora" filter={`url(#${idPrefix}-blur1)`} opacity="0.85">
+      {plants.filter((p) => p.kind === 'cray' || p.kind === 'cysto').map((p) => (
+        <g stroke-linecap="round" stroke-linejoin="round">
+          {p.paths.map((q) => <path d={q.d} fill={q.fill ?? 'none'} stroke={q.stroke} stroke-width={q.w ? q.w.toFixed(1) : undefined} />)}
+        </g>
+      ))}
+      <g class="dragon" transform={`translate(1188 ${H - 300}) scale(0.2) translate(-20 -60)`} opacity="0.85" filter={`url(#${idPrefix}-dragon-dark)`}>
+        <g set:html={dragonInner} />
+      </g>
+      {plants.filter((p) => p.kind !== 'cray' && p.kind !== 'cysto').map((p) => (
+        <g stroke-linecap="round" stroke-linejoin="round">
+          {p.paths.map((q) => <path d={q.d} fill={q.fill ?? 'none'} stroke={q.stroke} stroke-width={q.w ? q.w.toFixed(1) : undefined} />)}
+        </g>
+      ))}
+    </g>
+  )}
+
+  {schools.map((s) => (
+    <g class="school" style={`--dur:${s.dur}s;--dir:${s.dir}`}>
+      {s.fish.map((f) => (
+        <use
+          href={`#${idPrefix}-fish`} class="fish"
+          opacity={f.o.toFixed(2)}
+          transform={`translate(${f.x.toFixed(1)} ${f.y.toFixed(1)}) scale(${(s.dir * f.k).toFixed(2)} ${f.k.toFixed(2)}) rotate(${f.tilt.toFixed(1)})`}
+        />
+      ))}
+    </g>
+  ))}
+
+  {bubbles.map((b, i) => {
+    const style = `--dur:${b.dur.toFixed(1)}s;--delay:${b.delay.toFixed(1)}s`;
+    const cx = b.x.toFixed(0);
+    const cy = b.y.toFixed(0);
+    if (bubbleStyle === 'soft')
+      return (
+        <g class="bubble" style={style}>
+          <circle cx={cx} cy={cy} r={(b.rad * 1.8).toFixed(1)} fill="#e8fbff" opacity="0.5" filter={`url(#bb-soft-${uid})`} />
+          <circle cx={(b.x - b.rad * 0.5).toFixed(1)} cy={(b.y - b.rad * 0.5).toFixed(1)} r={(b.rad * 0.5).toFixed(1)} fill="#ffffff" opacity="0.8" />
+        </g>
+      );
+    if (bubbleStyle === 'glow')
+      return <g class="bubble" style={style}><circle cx={cx} cy={cy} r={(b.rad * 3.6).toFixed(1)} fill={`url(#bb-glow-${uid})`} /></g>;
+    if (bubbleStyle === 'bokeh')
+      return i % 3 === 0 ? (
+        <g class="bubble bubble--slow" style={style}><circle cx={cx} cy={cy} r={(b.rad * 8.5).toFixed(1)} fill={`url(#bb-disc-${uid})`} opacity="0.22" /></g>
+      ) : (
+        <g class="bubble" style={style}><circle cx={cx} cy={cy} r={(b.rad * 1.3).toFixed(1)} fill={`url(#bb-speck-${uid})`} opacity="0.85" /></g>
+      );
+    return <g class="bubble" style={style}><circle cx={cx} cy={cy} r={b.rad.toFixed(1)} fill="none" stroke="#e8fbff" stroke-width="1.3" opacity="0.6" /></g>;
+  })}
+
+</svg>
+
+<style>
+  .kelp { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .stalk {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: sway var(--dur) ease-in-out var(--delay) infinite alternate;
+  }
+  .school { animation: swim var(--dur) linear infinite alternate; }
+  .bubble--slow { animation-duration: calc(var(--dur) * 2); }
+  .bubble { animation: rise var(--dur) linear var(--delay) infinite; }
+  @keyframes rise { from { transform: translateY(0); opacity: 0; } 15% { opacity: 1; } 80% { opacity: 1; } to { transform: translateY(-420px); opacity: 0; } }
+  @keyframes sway { from { transform: rotate(-1.4deg); } to { transform: rotate(1.4deg); } }
+  @keyframes swim { from { transform: translateX(calc(var(--dir) * -60px)); } to { transform: translateX(calc(var(--dir) * 60px)); } }
+  @keyframes shimmer { from { opacity: 0.7; } to { opacity: 1; } }
+</style>

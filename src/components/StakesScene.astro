@@ -1,0 +1,166 @@
+---
+// Transition scene between the hero kelp forest and the threat barren.
+// Kelp stalks continue down from the hero, thinning out and breaking off,
+// fading into a clean gradient down to the threat section. Same palette and style.
+
+import { rng, mix, leaf, buildKelp, stalkX, stalkY } from '../lib/kelp';
+
+const W = 1600;
+const H = 1000;
+
+const r = rng(53);
+const between = (a: number, b: number) => a + r() * (b - a);
+const f = (n: number) => n.toFixed(1);
+
+// The hero's kelp stalks carry on down into this section. They are rebuilt from the same seed as the
+// hero (src/lib/kelp.ts) and extended below the hero's bottom edge, so each stalk lines up across the seam.
+// A small script sizes this layer to the hero's own scale and offset (the two sections crop differently).
+const HERO_H = 1000;
+const EXT = 1100; // how far below the hero the stalks continue, in hero units
+const heroKelp = buildKelp(HERO_H, 'kelp', rng(7));
+const cr = rng(71);
+const cb = (a: number, b: number) => a + cr() * (b - a);
+const contLayers = heroKelp.map((layer) => ({
+  id: layer.id,
+  opacity: layer.opacity,
+  blur: layer.blur,
+  stemColour: layer.stem,
+  stalks: layer.stalks.map((st) => {
+    const n = Math.ceil((layer.density * EXT) / (HERO_H + 140));
+    const pts = Array.from({ length: n + 4 }, (_, k) => {
+      const t = -(k - 3) / layer.density; // starts a little inside the hero, then runs down
+      return { x: stalkX(st.x0, st.si, st.sway, layer.scale, t), y: stalkY(HERO_H, t) };
+    });
+    const stem = 'M' + pts.map((p) => `${f(p.x)} ${f(p.y)}`).join(' L');
+    // the hero's lowest leaves, so the parts cut off by its bottom edge show here
+    const carried = st.leaves.filter((l) => l.y > HERO_H - 160);
+    const below = pts.slice(4).flatMap((p, i) => {
+      const depth = (i + 1) / n; // 0 at the seam, 1 at the end
+      if (cr() < depth * 0.9) return [];
+      const side = i % 2 ? -1 : 1;
+      const L = cb(70, 150) * layer.scale * (1 - depth * 0.45);
+      const Wd = cb(14, 26) * layer.scale * (1 - depth * 0.3);
+      const angle = side > 0 ? cb(-70, -20) : cb(-160, -110);
+      const fill = mix(layer.bottom, '#0b3a40', depth + cb(-0.1, 0.1));
+      return [{ d: leaf(L, Wd), x: p.x, y: p.y, a: angle, fill, hl: false }];
+    });
+    return { stem, sw: st.sw, si: st.si, leaves: [...carried, ...below] };
+  }),
+}));
+
+// Schools of small silver fish, dimmer than the hero's as the water darkens
+const schools = [
+  { cx: 1000, cy: 300, n: 16, spread: [200, 70], dir: -1, dur: 70 },
+  { cx: 620, cy: 620, n: 20, spread: [240, 90], dir: 1, dur: 85 },
+  { cx: 1200, cy: 780, n: 10, spread: [150, 50], dir: -1, dur: 60 },
+].map((s) => ({
+  ...s,
+  fish: Array.from({ length: s.n }, () => ({
+    x: s.cx + between(-s.spread[0], s.spread[0]),
+    y: s.cy + between(-s.spread[1], s.spread[1]),
+    k: between(0.6, 1.1),
+    o: between(0.35, 0.75),
+    tilt: between(-10, 10),
+  })),
+}));
+
+const bokeh = Array.from({ length: 10 }, () => ({
+  x: between(100, 1500), y: between(50, 700), rad: between(14, 40), o: between(0.05, 0.14),
+}));
+const specks = Array.from({ length: 30 }, () => ({
+  x: between(0, W), y: between(0, 850), rad: between(1, 2.4), o: between(0.2, 0.5),
+}));
+---
+
+<svg class="stakes-scene" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <defs>
+    <linearGradient id="s-water" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#05242b" />
+      <stop offset="1" stop-color="#052127" />
+    </linearGradient>
+    <linearGradient id="s-fade-grad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" />
+      <stop offset="0.6" stop-color="#fff" />
+      <stop offset="1" stop-color="#000" />
+    </linearGradient>
+    <mask id="s-fade-end" maskContentUnits="objectBoundingBox">
+      <rect width="1" height="1" fill="url(#s-fade-grad)" />
+    </mask>
+    <g id="s-fish">
+      <ellipse cx="0" cy="0" rx="11" ry="3.2" fill="#b9d2d4" />
+      <path d="M-10 0 L-17 -4 L-16 0 L-17 4 Z" fill="#9cbcc0" />
+      <ellipse cx="2" cy="-1" rx="7" ry="1" fill="#e6f4f4" opacity="0.6" />
+    </g>
+    <filter id="s-blur2"><feGaussianBlur stdDeviation="2" /></filter>
+    <filter id="s-bokeh" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="8" /></filter>
+    <filter id="s-fine" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="0.8" /></filter>
+  </defs>
+
+  <rect width={W} height={H} fill="url(#s-water)" />
+  {bokeh.map((b) => <circle cx={f(b.x)} cy={f(b.y)} r={f(b.rad)} fill="#dff7ef" opacity={b.o.toFixed(2)} filter="url(#s-bokeh)" />)}
+  {specks.map((s) => <circle cx={f(s.x)} cy={f(s.y)} r={f(s.rad)} fill="#f2fffb" opacity={s.o.toFixed(2)} filter="url(#s-fine)" />)}
+
+  {schools.map((sc) => (
+    <g class="s-school" style={`--dur:${sc.dur}s;--dir:${sc.dir}`}>
+      {sc.fish.map((fi) => (
+        <use href="#s-fish" opacity={fi.o.toFixed(2)} transform={`translate(${f(fi.x)} ${f(fi.y)}) scale(${(sc.dir * fi.k).toFixed(2)} ${fi.k.toFixed(2)}) rotate(${f(fi.tilt)})`} />
+      ))}
+    </g>
+  ))}
+
+</svg>
+
+<svg class="stakes-kelp" viewBox={`0 ${HERO_H} ${W} ${EXT}`} preserveAspectRatio="none" aria-hidden="true">
+  <defs>
+    <filter id="sk-blur3"><feGaussianBlur stdDeviation="3" /></filter>
+    <filter id="sk-blur1"><feGaussianBlur stdDeviation="1" /></filter>
+  </defs>
+  {contLayers.map((layer) => (
+    <g opacity={layer.opacity} filter={`url(#sk-blur${layer.blur})`}>
+      {layer.stalks.map((s) => (
+        <g class={`kelp-l${layer.id}-s${s.si}`}>
+          <path d={s.stem} fill="none" stroke={layer.stemColour} stroke-width={s.sw} stroke-linecap="round" />
+          {s.leaves.map((l) => (
+            <path d={l.d} fill={l.fill} opacity={l.hl ? 0.7 : 1} transform={`translate(${f(l.x)} ${f(l.y)}) rotate(${f(l.a)})`} />
+          ))}
+        </g>
+      ))}
+    </g>
+  ))}
+</svg>
+
+<script>
+  // Match the hero's crop (xMidYMax slice) so these stalks continue the hero's exactly.
+  const fit = () => {
+    const hero = document.querySelector<SVGSVGElement>('.hero svg.kelp');
+    const cont = document.querySelector<SVGSVGElement>('.stakes-kelp');
+    if (!hero || !cont || !cont.parentElement) return;
+    const h = hero.getBoundingClientRect();
+    const p = cont.parentElement.getBoundingClientRect();
+    const k = Math.max(h.width / 1600, h.height / 1000);
+    cont.style.left = `${h.left + (h.width - 1600 * k) / 2 - p.left}px`;
+    cont.style.width = `${1600 * k}px`;
+    cont.style.height = `${1100 * k}px`;
+    cont.style.visibility = 'visible';
+  };
+  fit();
+  addEventListener('resize', fit);
+  addEventListener('load', fit);
+</script>
+
+<style>
+  .stakes-scene { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .stakes-kelp {
+    position: absolute; top: 0; left: 0; max-width: none; visibility: hidden;
+    -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 25%, transparent 80%);
+    mask-image: linear-gradient(180deg, #000 0%, #000 25%, transparent 80%);
+  }
+  .s-stalk {
+    transform-box: fill-box;
+    transform-origin: 50% 0%;
+    animation: s-sway var(--dur) ease-in-out var(--delay) infinite alternate;
+  }
+  .s-school { animation: s-swim var(--dur) linear infinite alternate; }
+  @keyframes s-swim { from { transform: translateX(calc(var(--dir) * -60px)); } to { transform: translateX(calc(var(--dir) * 60px)); } }
+  @keyframes s-sway { from { transform: rotate(-0.8deg); } to { transform: rotate(0.8deg); } }
+</style>
