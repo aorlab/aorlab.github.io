@@ -4,7 +4,7 @@
 // decorative: hide from assistive tech when the name is already given in visible text nearby
 interface Props { size?: number; class?: string; title?: string; decorative?: boolean }
 const { size = 44, class: cls, title = 'AOR LAB', decorative = false } = Astro.props;
-const a11y = decorative ? { 'aria-hidden': 'true' } : { role: 'img', 'aria-label': title };
+const a11y = decorative ? ({ 'aria-hidden': 'true' } as const) : ({ role: 'img', 'aria-label': title } as const);
 ---
 
 <svg class={cls} viewBox="18 18 364 364" width={size} height={size} {...a11y} xmlns="http://www.w3.org/2000/svg">
