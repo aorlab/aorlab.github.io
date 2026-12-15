@@ -191,6 +191,9 @@ const specks = Array.from({ length: 18 }, () => ({
 }));
 ---
 
+<!-- Still rock, urchins and blurred specks first; the fish, swaying seaweed and the mound in front
+     of them go in their own SVG on top, on its own compositor layer, so animating them never
+     re-runs the blur (see KelpScene). -->
 <svg class="recovery" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMaxYMin slice" aria-hidden="true">
   <defs>
     <linearGradient id="r-rock" x1="0" y1="0" x2="0" y2="1">
@@ -224,7 +227,9 @@ const specks = Array.from({ length: 18 }, () => ({
 
   <ellipse cx="1270" cy="410" rx="330" ry="200" fill="url(#r-glow)" />
   {specks.map((s) => <circle cx={f(s.x)} cy={f(s.y)} r={f(s.rad)} fill="#f2fffb" opacity={s.o.toFixed(2)} filter="url(#r-fine)" />)}
+</svg>
 
+<svg class="recovery recovery--moving" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMaxYMin slice" aria-hidden="true">
   {schools.map((sc) => (
     <g class="r-school" style={`--dur:${sc.dur}s;--dir:${sc.dir}`}>
       {sc.fish.map((fi) => (
@@ -244,6 +249,7 @@ const specks = Array.from({ length: 18 }, () => ({
 
 <style>
   .recovery { position: absolute; top: 0; left: 0; width: 100%; height: clamp(340px, 40vw, 600px); overflow: visible; pointer-events: none; }
+  .recovery--moving { will-change: transform; }
   .r-kelp {
     transform-box: fill-box;
     transform-origin: 50% 100%;

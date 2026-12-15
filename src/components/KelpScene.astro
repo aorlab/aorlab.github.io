@@ -173,9 +173,20 @@ const bokeh = Array.from({ length: 14 }, () => ({
   o: between(0.08, 0.22),
 }));
 
+
+// Every SVG layer of the scene shares these, so they all crop and scale the same way
+const box = { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'xMidYMax slice', 'aria-hidden': 'true' as const };
 ---
 
-<svg class="kelp" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+<!--
+  Stacked SVGs with one shared viewBox, so they line up exactly. Still layers hold the blur filters
+  (water, light rays, blurred back kelp, mixed flora); moving layers hold the swaying front kelp,
+  the fish and the bubbles, each on its own compositor layer (will-change). That way a frame of
+  animation repaints only the moving layer and never re-runs the big blurs underneath, which made
+  the scene flash on some phones (reported on a Galaxy S24). The defs live in this first SVG;
+  ids are page-wide, so the other layers use them too.
+-->
+<svg class="kelp kelp--still" {...box}>
   <defs>
     <linearGradient id={`${idPrefix}-water`} x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#2a9a98" />
@@ -226,10 +237,30 @@ const bokeh = Array.from({ length: 14 }, () => ({
 
   {bokeh.map((b) => <circle cx={b.x.toFixed(0)} cy={b.y.toFixed(0)} r={b.rad.toFixed(1)} fill="#f4fff0" opacity={b.o.toFixed(2)} filter={`url(#${idPrefix}-blur3)`} />)}
 
-  {scene.map((layer) => (
-    <g opacity={layer.opacity} filter={layer.blur ? `url(#${idPrefix}-blur${layer.blur})` : undefined}>
+  {scene.filter((layer) => layer.blur).map((layer) => (
+    <g opacity={layer.opacity} filter={`url(#${idPrefix}-blur${layer.blur})`}>
       {layer.stalks.map((s) => (
-        <g class={`kelp-l${layer.id}-s${s.si}${layer.blur ? '' : ' stalk'}`} style={layer.blur ? undefined : `--dur:${s.dur.toFixed(1)}s;--delay:${s.delay.toFixed(1)}s`}>
+        <g class={`kelp-l${layer.id}-s${s.si}`}>
+          <path d={s.stem} fill="none" stroke={layer.stem} stroke-width={s.sw} stroke-linecap="round" />
+          {s.leaves.map((l) => (
+            <path
+              d={l.d}
+              fill={l.fill}
+              opacity={l.hl ? 0.7 : 1}
+              transform={`translate(${l.x.toFixed(1)} ${l.y.toFixed(1)}) rotate(${l.a.toFixed(1)})`}
+            />
+          ))}
+        </g>
+      ))}
+    </g>
+  ))}
+</svg>
+
+<svg class="kelp kelp--moving" {...box}>
+  {scene.filter((layer) => !layer.blur).map((layer) => (
+    <g opacity={layer.opacity}>
+      {layer.stalks.map((s) => (
+        <g class={`kelp-l${layer.id}-s${s.si} stalk`} style={`--dur:${s.dur.toFixed(1)}s;--delay:${s.delay.toFixed(1)}s`}>
           <path d={s.stem} fill="none" stroke={layer.stem} stroke-width={s.sw} stroke-linecap="round" />
           {s.leaves.map((l) => (
             <path
@@ -244,7 +275,10 @@ const bokeh = Array.from({ length: 14 }, () => ({
     </g>
   ))}
 
-  {plants.length > 0 && (
+</svg>
+
+{plants.length > 0 && (
+  <svg class="kelp kelp--still" {...box}>
     <g class="flora" filter={`url(#${idPrefix}-blur1)`} opacity="0.85">
       {plants.filter((p) => p.kind === 'cray' || p.kind === 'cysto').map((p) => (
         <g stroke-linecap="round" stroke-linejoin="round">
@@ -260,8 +294,10 @@ const bokeh = Array.from({ length: 14 }, () => ({
         </g>
       ))}
     </g>
-  )}
+  </svg>
+)}
 
+<svg class="kelp kelp--moving" {...box}>
   {schools.map((s) => (
     <g class="school" style={`--dur:${s.dur}s;--dir:${s.dir}`}>
       {s.fish.map((f) => (
@@ -300,6 +336,7 @@ const bokeh = Array.from({ length: 14 }, () => ({
 
 <style>
   .kelp { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .kelp--moving { will-change: transform; }
   .stalk {
     transform-box: fill-box;
     transform-origin: 50% 100%;

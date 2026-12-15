@@ -72,6 +72,8 @@ const specks = Array.from({ length: 30 }, () => ({
 }));
 ---
 
+<!-- Still water and blurred light first; the swimming fish go in their own SVG on top,
+     on its own compositor layer, so animating them never re-runs the blurs (see KelpScene). -->
 <svg class="stakes-scene" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
   <defs>
     <linearGradient id="s-water" x1="0" y1="0" x2="0" y2="1">
@@ -99,7 +101,9 @@ const specks = Array.from({ length: 30 }, () => ({
   <rect width={W} height={H} fill="url(#s-water)" />
   {bokeh.map((b) => <circle cx={f(b.x)} cy={f(b.y)} r={f(b.rad)} fill="#dff7ef" opacity={b.o.toFixed(2)} filter="url(#s-bokeh)" />)}
   {specks.map((s) => <circle cx={f(s.x)} cy={f(s.y)} r={f(s.rad)} fill="#f2fffb" opacity={s.o.toFixed(2)} filter="url(#s-fine)" />)}
+</svg>
 
+<svg class="stakes-scene stakes-scene--moving" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
   {schools.map((sc) => (
     <g class="s-school" style={`--dur:${sc.dur}s;--dir:${sc.dir}`}>
       {sc.fish.map((fi) => (
@@ -150,6 +154,7 @@ const specks = Array.from({ length: 30 }, () => ({
 
 <style>
   .stakes-scene { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .stakes-scene--moving { will-change: transform; }
   .stakes-kelp {
     position: absolute; top: 0; left: 0; max-width: none; visibility: hidden;
     -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 25%, transparent 80%);
