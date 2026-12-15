@@ -1,0 +1,251 @@
+---
+// A small bed of Great Southern Reef seaweeds at the bottom left of the Urchinator forest,
+// with a few stray urchins half hidden among them. Flat 2D shapes in the site's style,
+// loosely after real southern species: golden kelp (Ecklonia), crayweed (Phyllospora),
+// Neptune's necklace (Hormosira), velvet horns (Codium), sea lettuce (Ulva),
+// a red branching weed and a black branching Cystophora. Seeded so builds are identical.
+
+const W = 640;
+const H = 300;
+const G = H + 4; // ground line, just below the frame
+
+let seed = 91;
+const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+const between = (a: number, b: number) => a + r() * (b - a);
+const f = (n: number) => n.toFixed(1);
+const rad = (deg: number) => (deg * Math.PI) / 180;
+// point at distance len along heading (degrees from straight up, positive leans right)
+const step = (x: number, y: number, deg: number, len: number) => [x + Math.sin(rad(deg)) * len, y - Math.cos(rad(deg)) * len];
+
+type Seg = { d: string; w: number };
+// Branching stems: each segment forks in two until depth runs out
+function branches(x: number, y: number, deg: number, len: number, depth: number, w: number, spread: number, out: Seg[]) {
+  const [x2, y2] = step(x, y, deg, len);
+  const [cx, cy] = step(x, y, deg + between(-12, 12), len * 0.5);
+  out.push({ d: `M${f(x)} ${f(y)} Q${f(cx)} ${f(cy)} ${f(x2)} ${f(y2)}`, w });
+  if (depth <= 0) return;
+  const s = spread * between(0.7, 1.2);
+  branches(x2, y2, deg - s, len * between(0.68, 0.82), depth - 1, w * 0.72, spread, out);
+  branches(x2, y2, deg + s, len * between(0.68, 0.82), depth - 1, w * 0.72, spread, out);
+}
+
+// Golden kelp: short stipe, then wavy-edged blades off both sides
+function ecklonia(x: number) {
+  const top = G - between(150, 190);
+  const stipe = `M${f(x - 3)} ${G} Q${f(x - 6)} ${f((G + top) / 2)} ${f(x)} ${f(top)} Q${f(x - 1)} ${f((G + top) / 2)} ${f(x + 4)} ${G} Z`;
+  const blades = Array.from({ length: 8 }, (_, i) => {
+    const t = i / 7;
+    const by = top + 10 + t * 90;
+    const side = i % 2 ? 1 : -1;
+    const L = between(45, 70) * (1 - t * 0.25);
+    const ang = side * between(40, 70);
+    const [ex, ey] = step(x, by, ang, L);
+    const [nx, ny] = [Math.cos(rad(ang)) * 7, Math.sin(rad(ang)) * 7];
+    // serrated edge: zig-zag along one side
+    let edge = '';
+    for (let k = 1; k <= 5; k++) {
+      const [px, py] = step(x, by, ang, (L * k) / 6);
+      const o = k % 2 ? 1.4 : 0.8;
+      edge += ` L${f(px + nx * o)} ${f(py + ny * o)}`;
+    }
+    return `M${f(x)} ${f(by)}${edge} L${f(ex)} ${f(ey)} Q${f((x + ex) / 2 - nx * 0.6)} ${f((by + ey) / 2 - ny * 0.6)} ${f(x)} ${f(by + 4)} Z`;
+  });
+  const crown = Array.from({ length: 3 }, () => {
+    const ang = between(-25, 25);
+    const [ex, ey] = step(x, top, ang, between(35, 55));
+    return `M${f(x - 4)} ${f(top + 6)} Q${f(x + (ex - x) * 0.4 - 9)} ${f(top + (ey - top) * 0.5)} ${f(ex)} ${f(ey)} Q${f(x + (ex - x) * 0.4 + 9)} ${f(top + (ey - top) * 0.5)} ${f(x + 4)} ${f(top + 6)} Z`;
+  });
+  return { stipe, blades: [...blades, ...crown] };
+}
+
+// Crayweed: one long swaying axis with narrow tapered golden blades and small lens-shaped float nodes
+function crayweed(x: number) {
+  const h = between(200, 240);
+  const lean = between(-30, 30);
+  const pts = Array.from({ length: 15 }, (_, i) => {
+    const t = i / 14;
+    return [x + Math.sin(t * Math.PI * 1.1) * lean, G - t * h];
+  });
+  const axis = 'M' + pts.map(([px, py]) => `${f(px)} ${f(py)}`).join(' L');
+  const leaves: string[] = [];
+  const nodes: { x: number; y: number; a: number; s: number }[] = [];
+  pts.slice(2).forEach(([px, py], i) => {
+    const side = i % 2 ? 1 : -1;
+    const L = between(34, 52) * (1 - (i / 14) * 0.3);
+    const ang = side * between(25, 55);
+    const [ex, ey] = step(px, py, ang, L);
+    const [nx, ny] = [Math.cos(rad(ang)) * 4.4, Math.sin(rad(ang)) * 4.4];
+    const [mx, my] = step(px, py, ang, L * 0.45);
+    leaves.push(`M${f(px)} ${f(py)} Q${f(mx + nx)} ${f(my + ny)} ${f(ex)} ${f(ey)} Q${f(mx - nx)} ${f(my - ny)} ${f(px)} ${f(py)} Z`);
+    if (r() < 0.6) {
+      const a2 = -side * between(20, 45);
+      const L2 = L * between(0.6, 0.85);
+      const [e2x, e2y] = step(px, py, a2, L2);
+      const [m2x, m2y] = step(px, py, a2, L2 * 0.45);
+      const [n2x, n2y] = [Math.cos(rad(a2)) * 3.8, Math.sin(rad(a2)) * 3.8];
+      leaves.push(`M${f(px)} ${f(py)} Q${f(m2x + n2x)} ${f(m2y + n2y)} ${f(e2x)} ${f(e2y)} Q${f(m2x - n2x)} ${f(m2y - n2y)} ${f(px)} ${f(py)} Z`);
+    }
+    // a float node partway along some blades, like the reference's small lens-shaped vesicles
+    if (r() < 0.55) {
+      const sz = between(5.5, 8);
+      const na = -side * between(25, 50);
+      const [qx, qy] = step(px, py, na, sz * 0.9);
+      nodes.push({ x: qx, y: qy, a: na, s: sz });
+    }
+  });
+  // the odd blade near the top tip
+  const [tx, ty] = pts[pts.length - 1];
+  leaves.push(`M${f(tx)} ${f(ty)} Q${f(tx - 4)} ${f(ty - 14)} ${f(tx + 1)} ${f(ty - 30)} Q${f(tx + 5)} ${f(ty - 14)} ${f(tx)} ${f(ty)} Z`);
+  return { axis, leaves, nodes };
+}
+
+// Neptune's necklace: chains of beads that fork
+function necklace(x: number) {
+  const beads: { x: number; y: number; rx: number; ry: number; a: number }[] = [];
+  const chain = (sx: number, sy: number, deg: number, n: number, depth: number) => {
+    let [cx, cy] = [sx, sy];
+    let d = deg;
+    for (let i = 0; i < n; i++) {
+      const size = between(5, 7.5);
+      const [nx, ny] = step(cx, cy, d, size * 1.9);
+      beads.push({ x: (cx + nx) / 2, y: (cy + ny) / 2, rx: size * 0.7, ry: size, a: d });
+      [cx, cy] = [nx, ny];
+      d += between(-14, 14);
+      if (depth > 0 && i === Math.floor(n / 2)) chain(cx, cy, d + between(25, 45) * (r() > 0.5 ? 1 : -1), Math.max(2, n - i - 1), depth - 1);
+    }
+  };
+  chain(x, G, between(-15, 15), 9, 2);
+  chain(x + 6, G, between(15, 35), 6, 1);
+  return beads;
+}
+
+// Sea lettuce: ruffled green ribbons
+function ulva(x: number) {
+  return Array.from({ length: 5 }, () => {
+    const h = between(45, 85);
+    const ang = between(-35, 35);
+    const [tx, ty] = step(x, G, ang, h);
+    const w = between(8, 13);
+    let left = '', right = '';
+    for (let k = 1; k <= 4; k++) {
+      const [px, py] = step(x, G, ang, (h * k) / 5);
+      const wob = Math.sin(k * 2.1) * 4;
+      left += ` Q${f(px - w - wob)} ${f(py + 4)} ${f(px - w * 0.6)} ${f(py)}`;
+      right = ` Q${f(px + w + wob)} ${f(py + 4)} ${f(px + w * 0.6)} ${f(py)}` + right;
+    }
+    return `M${f(x - 3)} ${G}${left} Q${f(tx)} ${f(ty - 8)} ${f(tx + 2)} ${f(ty)}${right.replace(/Q([^ ]+) ([^ ]+) ([^ ]+) ([^ ]+)/g, 'Q$1 $2 $3 $4')} L${f(x + 3)} ${G} Z`;
+  });
+}
+
+const urchins = (() => {
+  const cols = ['#3b2b4e', '#312342', '#100f14', '#372e18', '#3b2b4e', '#100f14'];
+  return Array.from({ length: 7 }, (_, i) => ({
+    x: 40 + i * 82 + between(-20, 20),
+    y: G - between(6, 26),
+    s: between(10, 16),
+    rot: Math.round(between(0, 360)),
+    c: cols[i % cols.length],
+  }));
+})();
+
+// Back row (behind the urchins)
+const kelps = [ecklonia(70), ecklonia(410)];
+const crays = [crayweed(250), crayweed(540)];
+const black: Seg[] = [];
+branches(160, G, between(-6, 6), 55, 5, 5, 24, black);
+
+// Front row (in front of the urchins)
+const codium: Seg[] = [];
+branches(330, G, -10, 34, 3, 9, 26, codium);
+branches(600, G, 8, 30, 3, 8, 24, codium);
+// Red weed after Callophyllis: flattened crimson branches that fork into a fan,
+// edged all along with short jagged lobes (own seed so the other plants stay put)
+const reds: Seg[] = [];
+const redLobes: Seg[] = [];
+{
+  const saved = seed;
+  seed = 4242;
+  const frond = (x: number, y: number, deg: number, len: number, depth: number, w: number) => {
+    const [x2, y2] = step(x, y, deg, len);
+    const [cx, cy] = step(x, y, deg + between(-10, 10), len * 0.5);
+    reds.push({ d: `M${f(x)} ${f(y)} Q${f(cx)} ${f(cy)} ${f(x2)} ${f(y2)}`, w });
+    // jagged lobes along both edges
+    const n = Math.max(2, Math.round(len / 5));
+    for (let k = 1; k <= n; k++) {
+      const [px, py] = step(x, y, deg, (len * k) / (n + 1));
+      const side = k % 2 ? 1 : -1;
+      const [lx, ly] = step(px, py, deg + side * between(35, 70), w * 0.5 + between(2.5, 6));
+      redLobes.push({ d: `M${f(px)} ${f(py)} L${f(lx)} ${f(ly)}`, w: Math.max(1.6, w * 0.45) });
+    }
+    if (depth <= 0) {
+      // split tip
+      for (const t of [-22, 0, 22]) {
+        const [tx, ty] = step(x2, y2, deg + t, between(4, 8));
+        redLobes.push({ d: `M${f(x2)} ${f(y2)} L${f(tx)} ${f(ty)}`, w: Math.max(1.6, w * 0.6) });
+      }
+      return;
+    }
+    const sp = between(18, 34);
+    frond(x2, y2, deg - sp, len * between(0.72, 0.86), depth - 1, w * 0.8);
+    frond(x2, y2, deg + sp, len * between(0.72, 0.86), depth - 1, w * 0.8);
+  };
+  for (const [x, lean, size] of [[480, -4, 1], [20, 6, 0.85]] as const) {
+    frond(x, G, lean, 34 * size, 4, 7 * size);
+  }
+  seed = saved;
+}
+const beads = [...necklace(120), ...necklace(380)];
+const lettuce = [...ulva(210), ...ulva(560)];
+---
+
+<svg class="seabed" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMinYMax meet" aria-hidden="true">
+  <g class="sb-back" opacity="0.9">
+    {crays.map((c) => (
+      <g>
+        <path d={c.axis} stroke="#5e4618" stroke-width="3.2" fill="none" stroke-linecap="round" />
+        {c.leaves.map((d, i) => <path d={d} fill={i % 3 ? '#8a6a24' : '#9a7a2c'} />)}
+        {c.nodes.map((n) => (
+          <path d={`M0 ${f(-n.s)} Q${f(n.s * 0.62)} 0 0 ${f(n.s)} Q${f(-n.s * 0.62)} 0 0 ${f(-n.s)} Z`} fill="#bf9a3a" transform={`translate(${f(n.x)} ${f(n.y)}) rotate(${f(n.a)})`} />
+        ))}
+      </g>
+    ))}
+    {kelps.map((k) => (
+      <g>
+        <path d={k.stipe} fill="#5a4418" />
+        {k.blades.map((d, i) => <path d={d} fill={i % 3 ? '#8a6a24' : '#76591d'} />)}
+      </g>
+    ))}
+    <g stroke="#0f1213" fill="none" stroke-linecap="round">
+      {black.map((s) => <path d={s.d} stroke-width={f(s.w)} />)}
+    </g>
+  </g>
+
+  {urchins.map((u) => (
+    <g transform={`translate(${f(u.x)} ${f(u.y)}) scale(${u.s.toFixed(2)}) rotate(${u.rot})`} fill={u.c} stroke={u.c} stroke-width="0.234">
+      {Array.from({ length: 18 }, (_, k) => {
+        const a = (k / 18) * Math.PI * 2;
+        return <line x1={(Math.cos(a) * 0.81).toFixed(3)} y1={(Math.sin(a) * 0.81).toFixed(3)} x2={(Math.cos(a) * 1.8).toFixed(3)} y2={(Math.sin(a) * 1.8).toFixed(3)} />;
+      })}
+      <circle r="1" stroke="none" />
+    </g>
+  ))}
+
+  <g class="sb-front">
+    {lettuce.map((d, i) => <path d={d} fill={i % 2 ? '#3a5e36' : '#43683b'} />)}
+    <g stroke="#3e5a2c" fill="none" stroke-linecap="round">
+      {codium.map((s) => <path d={s.d} stroke-width={f(s.w)} />)}
+    </g>
+    <g stroke="#8e2747" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      {reds.map((s) => <path d={s.d} stroke-width={f(s.w)} />)}
+      {redLobes.map((s, i) => <path d={s.d} stroke-width={f(s.w)} stroke={i % 3 ? '#8e2747' : '#a3335a'} />)}
+    </g>
+    {beads.map((b) => (
+      <ellipse cx={f(b.x)} cy={f(b.y)} rx={f(b.rx)} ry={f(b.ry)} fill="#8f8a3c" stroke="#6e6a2c" stroke-width="1" transform={`rotate(${f(b.a)} ${f(b.x)} ${f(b.y)})`} />
+    ))}
+  </g>
+</svg>
+
+<style>
+  .seabed { position: absolute; left: 0; bottom: 0; width: min(48%, 640px); height: auto; pointer-events: none; }
+  @media (max-width: 700px) { .seabed { width: 80%; } }
+</style>

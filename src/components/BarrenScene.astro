@@ -1,0 +1,132 @@
+---
+// Urchin barren, drawn in the same layered style as the hero kelp forest:
+// same water, light rays and depth layers (no bubbles), but bare rock and urchins instead of kelp.
+// Generated at build time as SVG; seeded so it is identical between builds.
+
+const W = 1600;
+const H = 1000;
+
+function rng(seed: number) {
+  return () => {
+    seed |= 0;
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const r = rng(31);
+const between = (a: number, b: number) => a + r() * (b - a);
+const f = (n: number) => n.toFixed(1);
+
+// Smooth rolling rock line across the frame, filled to the bottom
+function reef(base: number, amp: number, bumps: number) {
+  const step = (W + 200) / bumps;
+  let d = `M-100 ${H + 20} L-100 ${f(base)}`;
+  for (let i = 1; i <= bumps; i++) {
+    const x = -100 + i * step;
+    const y = base - between(-amp * 0.3, amp);
+    d += ` S ${f(x - step * 0.5)} ${f(y - between(0, amp))} ${f(x)} ${f(y)}`;
+  }
+  return d + ` L${W + 100} ${H + 20} Z`;
+}
+// Boulder: a rounded hump like the hero's rocks
+function boulder(x: number, y: number, w: number, h: number) {
+  return `M${f(x)} ${f(y)} C ${f(x + w * 0.05)} ${f(y - h)}, ${f(x + w * 0.45)} ${f(y - h * 1.2)}, ${f(x + w * 0.6)} ${f(y - h * 0.8)} S ${f(x + w * 0.95)} ${f(y - h * 0.5)}, ${f(x + w)} ${f(y)} Z`;
+}
+
+interface Layer {
+  base: number; amp: number; bumps: number;
+  rock: string; top: string; urchin: string; urchinAlt: string; black: string; gold: string;
+  urchins: number; size: [number, number]; yRange: [number, number];
+  boulders: number; opacity: number; blur?: number;
+}
+const layers: Layer[] = [
+  { base: 640, amp: 50, bumps: 7, rock: '#123c42', top: '#1a4a4e', urchin: '#213045', urchinAlt: '#24324a', black: '#1a2130', gold: '#262920',
+    urchins: 220, size: [1.8, 3.2], yRange: [600, 700], boulders: 5, opacity: 0.6, blur: 3 },
+  { base: 740, amp: 60, bumps: 8, rock: '#11302f', top: '#1a3f3c', urchin: '#29253e', urchinAlt: '#2f2945', black: '#16151d', gold: '#2f2919',
+    urchins: 320, size: [3, 5], yRange: [700, 820], boulders: 6, opacity: 0.85, blur: 1 },
+  { base: 860, amp: 55, bumps: 6, rock: '#0c2322', top: '#163631', urchin: '#312342', urchinAlt: '#3b2b4e', black: '#100f14', gold: '#372e18',
+    urchins: 400, size: [4.5, 8.5], yRange: [820, 990], boulders: 5, opacity: 1 },
+];
+
+// Mix of species: purple urchins, black (long-spined) urchins and some dark golden ones
+const pick = (L: Layer) => { const v = r(); return v < 0.25 ? L.black : v < 0.38 ? L.gold : v < 0.62 ? L.urchinAlt : L.urchin; };
+
+const scene = layers.map((L) => {
+  const ground = reef(L.base, L.amp, L.bumps);
+  const boulders = Array.from({ length: L.boulders }, () => {
+    const w = between(140, 320) * (L.size[1] / 18);
+    const x = between(-60, W);
+    const y = L.base + between(10, 60);
+    return { d: boulder(x, y, w, w * between(0.3, 0.45)), hl: boulder(x + w * 0.1, y - w * 0.12, w * 0.5, w * 0.12) };
+  });
+  const urchins = Array.from({ length: L.urchins }, () => {
+    // Flat 2D urchin matching the logo: solid disc, 18 evenly spaced straight spines
+    // running from just inside the body (0.81r) out to 1.8r, stroke 0.234r.
+    const rad = between(L.size[0], L.size[1]);
+    const rot = between(0, Math.PI * 2);
+    return {
+      x: between(-20, W + 20),
+      y: between(L.yRange[0], L.yRange[1]),
+      rad,
+      rot: (rot * 180) / Math.PI,
+      fill: pick(L),
+    };
+  }).sort((a, b) => a.y - b.y);
+  return { ...L, ground, boulders, urchins };
+});
+
+const motes = Array.from({ length: 60 }, () => ({
+  x: between(0, W), y: between(0, 700), rad: between(0.8, 2.2), o: between(0.1, 0.35),
+}));
+---
+
+<svg class="barren" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+  <defs>
+    <linearGradient id="b-water" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#052127" />
+      <stop offset="0.5" stop-color="#04191e" />
+      <stop offset="1" stop-color="#020f12" />
+    </linearGradient>
+    <linearGradient id="b-ray" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e9fff6" stop-opacity="0.12" />
+      <stop offset="1" stop-color="#e9fff6" stop-opacity="0" />
+    </linearGradient>
+    <!-- Logo-style urchin at radius 1: 18 spines from 0.81 to 1.8, stroke 0.234. Colour from fill/stroke on <use>. -->
+    <g id="b-urchin" stroke-width="0.234"><line x1="0.810" y1="0.000" x2="1.800" y2="0.000" /><line x1="0.761" y1="0.277" x2="1.691" y2="0.616" /><line x1="0.620" y1="0.521" x2="1.379" y2="1.157" /><line x1="0.405" y1="0.701" x2="0.900" y2="1.559" /><line x1="0.141" y1="0.798" x2="0.313" y2="1.773" /><line x1="-0.141" y1="0.798" x2="-0.313" y2="1.773" /><line x1="-0.405" y1="0.701" x2="-0.900" y2="1.559" /><line x1="-0.620" y1="0.521" x2="-1.379" y2="1.157" /><line x1="-0.761" y1="0.277" x2="-1.691" y2="0.616" /><line x1="-0.810" y1="-0.000" x2="-1.800" y2="-0.000" /><line x1="-0.761" y1="-0.277" x2="-1.691" y2="-0.616" /><line x1="-0.620" y1="-0.521" x2="-1.379" y2="-1.157" /><line x1="-0.405" y1="-0.701" x2="-0.900" y2="-1.559" /><line x1="-0.141" y1="-0.798" x2="-0.313" y2="-1.773" /><line x1="0.141" y1="-0.798" x2="0.313" y2="-1.773" /><line x1="0.405" y1="-0.701" x2="0.900" y2="-1.559" /><line x1="0.621" y1="-0.521" x2="1.379" y2="-1.157" /><line x1="0.761" y1="-0.277" x2="1.691" y2="-0.616" /><circle r="1" stroke="none" /></g>
+    <filter id="b-blur3"><feGaussianBlur stdDeviation="3" /></filter>
+    <filter id="b-blur1"><feGaussianBlur stdDeviation="1" /></filter>
+    <filter id="b-soft"><feGaussianBlur stdDeviation="14" /></filter>
+  </defs>
+
+  <rect width={W} height={H} fill="url(#b-water)" />
+
+  <g class="b-rays" filter="url(#b-soft)">
+    <polygon points="300,-20 420,-20 640,900 440,900" fill="url(#b-ray)" />
+    <polygon points="760,-20 830,-20 1010,900 880,900" fill="url(#b-ray)" />
+    <polygon points="1100,-20 1200,-20 1380,900 1220,900" fill="url(#b-ray)" />
+  </g>
+  {motes.map((m) => <circle cx={f(m.x)} cy={f(m.y)} r={f(m.rad)} fill="#d9f0ee" opacity={m.o.toFixed(2)} />)}
+
+  {scene.map((L) => (
+    <g opacity={L.opacity} filter={L.blur ? `url(#b-blur${L.blur})` : undefined}>
+      <path d={L.ground} fill={L.rock} />
+      {L.boulders.map((b) => (
+        <g>
+          <path d={b.d} fill={L.top} />
+          <path d={b.hl} fill="#8fb3a5" opacity="0.12" />
+        </g>
+      ))}
+      {L.urchins.map((u) => (
+        <use href="#b-urchin" fill={u.fill} stroke={u.fill} transform={`translate(${f(u.x)} ${f(u.y)}) scale(${u.rad.toFixed(2)}) rotate(${u.rot.toFixed(0)})`} />
+      ))}
+    </g>
+  ))}
+
+</svg>
+
+<style>
+  .barren { position: absolute; inset: 0; width: 100%; height: 100%; }
+  @keyframes b-shimmer { from { opacity: 0.6; } to { opacity: 1; } }
+</style>

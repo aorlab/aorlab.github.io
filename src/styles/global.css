@@ -1,0 +1,146 @@
+@import './fonts.css';
+@import '@fontsource/permanent-marker/latin-400.css';
+
+:root {
+  --deep: #04161b;
+  --ocean: #072a33;
+  --ocean-2: #0b3a45;
+  --kelp: #7fd1a1;
+  --kelp-deep: #2f7d5b;
+  --sand: #f3ede2;
+  --sand-2: #e8dfcf;
+  --ink: #0d2329;
+  --muted-dark: #9fb9bd;
+  --muted-light: #4f6468;
+  --urchin: #b07cc6;
+  --line-dark: rgba(255, 255, 255, 0.12);
+  --line-light: rgba(13, 35, 41, 0.14);
+
+  --font-display: 'Fraunces Variable', Georgia, serif;
+  --font-body: 'Inter Variable', system-ui, sans-serif;
+
+  --wrap: 1160px;
+  --radius: 18px;
+}
+
+*,
+*::before,
+*::after { box-sizing: border-box; }
+
+html { scroll-behavior: smooth; scroll-padding-top: 80px; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  color: #e6f0ef;
+  background: var(--deep);
+  -webkit-font-smoothing: antialiased;
+}
+
+img, svg { display: block; max-width: 100%; }
+/* hgroup ties an eyebrow label to its heading without adding a layout box */
+hgroup { display: contents; }
+/* picture only offers formats; the img inside does the layout */
+picture { display: contents; }
+a { color: inherit; }
+
+h1, h2, h3 {
+  font-family: var(--font-display);
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+  margin: 0 0 0.6em;
+  font-variation-settings: 'SOFT' 50, 'WONK' 0;
+}
+h1 { font-size: clamp(2.6rem, 6vw, 4.75rem); }
+h2 { font-size: clamp(2rem, 4vw, 3.1rem); max-width: 22ch; }
+h3 { font-size: 1.35rem; }
+p { margin: 0 0 1em; }
+
+.wrap { width: min(100% - 2.5rem, var(--wrap)); margin-inline: auto; }
+
+.section { padding: clamp(4.5rem, 10vw, 8rem) 0; position: relative; }
+.section--ocean { background: var(--ocean); }
+
+.eyebrow {
+  display: inline-block;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--kelp);
+  margin-bottom: 1rem;
+}
+
+.lead { font-size: 1.2rem; max-width: 60ch; color: var(--muted-dark); }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.85rem 1.4rem;
+  border-radius: 999px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: transform 0.2s, background 0.2s, color 0.2s;
+}
+.btn:hover { transform: translateY(-2px); }
+.btn--primary { background: #8B5CC4; color: #fff; box-shadow: 0 6px 20px -8px rgba(139, 92, 196, 0.7); }
+.btn--primary:hover { background: #A57EE0; }
+.btn--ghost { border: 1px solid var(--line-dark); color: #fff; }
+.btn--ghost:hover { background: rgba(255, 255, 255, 0.08); }
+
+:focus-visible { outline: 3px solid var(--kelp); outline-offset: 3px; border-radius: 6px; }
+main:focus { outline: none; }
+
+/* Skip link: off screen until it receives keyboard focus */
+.skip-link {
+  position: absolute; left: 1rem; top: 0; z-index: 100;
+  padding: 0.6rem 1rem; border-radius: 0 0 10px 10px;
+  background: #8B5CC4; color: #fff; font-weight: 600; text-decoration: none;
+  transform: translateY(-120%);
+}
+.skip-link:focus { transform: none; }
+
+/* Cards */
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.25rem; margin-top: 3rem; }
+.card {
+  padding: 2rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--line-dark);
+  background: rgba(255, 255, 255, 0.03);
+}
+.card p:last-child { margin-bottom: 0; }
+.card p { color: var(--muted-dark); }
+
+/* Superscript reference numbers linking to the Sources list */
+.ref {
+  font-family: var(--font-body);
+  font-size: 0.625rem;
+  font-weight: 600;
+  margin-left: 3px;
+  color: #b9a3dc;
+  text-decoration: none;
+  text-shadow: none;
+}
+.ref { display: inline-block; vertical-align: top; line-height: 1; margin-top: 0.35em; }
+.ref sup { vertical-align: baseline; font-size: 1em; }
+.ref:hover { color: #fff; }
+/* bigger tap area than the tiny number shows */
+.ref { position: relative; }
+.ref::after { content: ''; position: absolute; inset: -14px -12px; }
+
+/* Pause scene animation while it is off screen (toggled by an IntersectionObserver) */
+.is-offscreen, .is-offscreen * { animation-play-state: paused !important; }
+
+/* phones: fewer kelp strands behind the hero and What's at stake text */
+@media (max-width: 700px) {
+  .hero .kelp-l1-s1, .stakes-kelp .kelp-l1-s1,
+  .hero .kelp-l0-s3, .stakes-kelp .kelp-l0-s3 { display: none; }
+}
