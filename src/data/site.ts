@@ -10,6 +10,11 @@ export const site = {
   email: 'contact@aorlab.com',
 };
 
+// Cloudflare Web Analytics site token (public, safe to commit).
+// Get it from Cloudflare dashboard → Analytics & Logs → Web Analytics → Add a site → aorlab.com.
+// Leave empty to turn analytics off.
+export const cfAnalyticsToken = '';
+
 export const nav = [
   { href: '#stakes', label: 'The reef' },
   { href: '#threat', label: 'The threat' },
