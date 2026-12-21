@@ -36,21 +36,19 @@ const jsonLd = {
       image: ogImage.href,
       description:
         'AOR LAB builds robotics and AI to remove overgrazing sea urchins and restore the kelp forests of the Great Southern Reef.',
+      // A Brand, not a Product: Google rejects a Product without offers, a review or a rating
+      brand: {
+        '@type': 'Brand',
+        name: 'Urchinator',
+        description:
+          'An underwater system that uses machine learning to detect sea urchins and a suction harvester to remove them, helping kelp forests recover.',
+      },
       areaServed: 'Australia',
       knowsAbout: ['kelp forest restoration', 'urchin barrens', 'marine robotics', 'computer vision'],
       founder: [
         { '@type': 'Person', name: 'Kate Shield', jobTitle: 'CEO', sameAs: ['https://www.linkedin.com/in/cshield'] },
         { '@type': 'Person', name: 'Tristan Roberts', jobTitle: 'CTO', sameAs: ['https://www.linkedin.com/in/tristanroberts1'] },
       ],
-    },
-    {
-      '@type': 'Product',
-      name: 'Urchinator',
-      brand: { '@id': 'https://aorlab.com/#org' },
-      manufacturer: { '@id': 'https://aorlab.com/#org' },
-      image: 'https://aorlab.com/urchinator/urchin-detection.jpg',
-      description:
-        'An underwater system that uses machine learning to detect sea urchins and a suction harvester to remove them, helping kelp forests recover.',
     },
   ],
 };
