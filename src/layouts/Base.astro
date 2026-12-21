@@ -1,6 +1,6 @@
 ---
 import '../styles/global.css';
-import { site, cfAnalyticsToken } from '../data/site';
+import { site } from '../data/site';
 // The hero's fonts, preloaded so the first paint doesn't wait on the CSS to discover them
 import frauncesLatin from '@fontsource-variable/fraunces/files/fraunces-latin-wght-normal.woff2?url';
 import interLatin from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url';
@@ -88,15 +88,6 @@ const jsonLd = {
     <meta name="twitter:image" content={ogImage} />
     <meta name="twitter:image:alt" content={ogImageAlt} />
     <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
-    {/* Cookie-free visitor counts; bots that don't run JS aren't counted */}
-    {cfAnalyticsToken && (
-      <script
-        is:inline
-        defer
-        src="https://static.cloudflareinsights.com/beacon.min.js"
-        data-cf-beacon={JSON.stringify({ token: cfAnalyticsToken })}
-      ></script>
-    )}
   </head>
   <body>
     <a class="skip-link" href="#content">Skip to content</a>
